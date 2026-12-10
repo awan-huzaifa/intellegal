@@ -3,7 +3,7 @@ import { INACTIVE_STATUSES } from "./types";
 
 export const MATCH_SELECT = `id, score, spelling_score, sound_score, contained_score, reason, class_relation, is_own_mark,
   review_status, review_notes, reviewed_at,
-  trademarks!inner(client, mark, class, status, application_no, filing_date, registration_date, renewed_upto, remarks),
+  trademarks!inner(client, mark, class, status, application_no, filing_date, registration_date, renewed_upto, remarks, device),
   journal_entries!inner(application_no, mark, classes, applicant, agent, goods, disclaimer, filing_date, page_no,
     journals!inner(journal_no, journal_date, opposition_deadline))`;
 

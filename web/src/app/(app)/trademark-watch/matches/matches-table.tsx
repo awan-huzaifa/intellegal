@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { REVIEW_LABELS, type MatchRow, type ReviewStatus } from "@/lib/types";
 import { daysUntil, fmtDate } from "@/lib/trademark-watch";
 import { getCommonWords, saveCommonWord, updateReview } from "./actions";
@@ -216,6 +217,7 @@ function MatchDetail({ m, review, words, notice, position, saving, error, onSave
 }) {
   const t = m.trademarks;
   const e = m.journal_entries;
+  const deviceUrl = useDeviceUrl(t.device);
   const deadline = e.journals.opposition_deadline;
   const days = deadline ? daysUntil(deadline) : null;
 
@@ -266,7 +268,7 @@ function MatchDetail({ m, review, words, notice, position, saving, error, onSave
         {/* Body */}
         <div className="space-y-5 overflow-y-auto px-5 py-5">
           <div className="grid gap-4 md:grid-cols-2">
-            <Panel title="Client mark" mark={t.mark}>
+            <Panel title="Client mark" mark={t.mark} image={deviceUrl}>
               <Field label="Client">{t.client}</Field>
               <Field label="Class">{t.class ?? "—"}</Field>
               <Field label="Status">{t.status || "—"}</Field>
@@ -334,12 +336,40 @@ function MatchDetail({ m, review, words, notice, position, saving, error, onSave
   );
 }
 
-function Panel({ title, mark, accent, children }: { title: string; mark: string | null; accent?: boolean; children: React.ReactNode }) {
+/** Short-lived link to a client's device image (private bucket). */
+function useDeviceUrl(path: string | null) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let live = true;
+    createClient().storage.from("devices").createSignedUrl(path, 3600)
+      .then(({ data }) => { if (live) setUrl(data?.signedUrl ?? null); });
+    return () => { live = false; };
+  }, [path]);
+  return path ? url : null;
+}
+
+function Panel({ title, mark, image, accent, children }: {
+  title: string;
+  mark: string | null;
+  image?: string | null;
+  accent?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <section className={`rounded-lg border bg-white ${accent ? "border-accent-300" : "border-line"}`}>
-      <div className="border-b border-line/70 px-4 py-3">
-        <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${accent ? "text-accent" : "text-mute"}`}>{title}</p>
-        <p className="mt-0.5 font-serif text-xl text-ink">{mark || "—"}</p>
+      <div className="flex items-start gap-3 border-b border-line/70 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <p className={`text-[11px] font-medium uppercase tracking-[0.12em] ${accent ? "text-accent" : "text-mute"}`}>{title}</p>
+          <p className="mt-0.5 font-serif text-xl text-ink">{mark || "—"}</p>
+        </div>
+        {image && (
+          <a href={image} target="_blank" rel="noreferrer" title="Open device image"
+            className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-white hover:border-accent-300">
+            {/* eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage */}
+            <img src={image} alt="Device" className="max-h-full max-w-full object-contain" />
+          </a>
+        )}
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 px-4 py-3">{children}</dl>
     </section>

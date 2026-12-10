@@ -15,13 +15,16 @@ export default async function EditTrademarkPage({ params }: { params: Promise<{ 
   const { data } = await supabase.from("trademarks").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const record = data as TrademarkRecord & { updated_at?: string };
+  const { data: signed } = record.device
+    ? await supabase.storage.from("devices").createSignedUrl(record.device, 3600)
+    : { data: null };
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
       <PageHeader eyebrow="Trademarks" title={record.mark || "Edit trademark"}>
         {record.client}{record.updated_at && <> · last updated {fmtDate(record.updated_at)}</>}
       </PageHeader>
-      <TrademarkForm record={record} />
+      <TrademarkForm record={record} deviceUrl={signed?.signedUrl ?? null} />
     </main>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { DatePicker } from "@/components/date-picker";
+import { DeviceUpload } from "@/components/device-upload";
 import { saveTrademark, type TrademarkFormState } from "./actions";
 
 export type TrademarkRecord = {
@@ -71,7 +72,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function TrademarkForm({ record = {} }: { record?: TrademarkRecord }) {
+export function TrademarkForm({ record = {}, deviceUrl }: { record?: TrademarkRecord; deviceUrl?: string | null }) {
   const [state, action, saving] = useActionState<TrademarkFormState, FormData>(saveTrademark, {});
   const r = record;
 
@@ -86,8 +87,14 @@ export function TrademarkForm({ record = {} }: { record?: TrademarkRecord }) {
         <Field label="Class" name="class" value={r.class} type="number" />
         <Field label="Application no." name="application_no" value={r.application_no} />
         <Field label="Status" name="status" value={r.status} />
-        <Field label="Device" name="device" value={r.device} />
       </Section>
+
+      <section className="rounded-lg border border-line bg-white">
+        <h2 className="border-b border-line px-4 py-3 font-serif text-lg text-ink">Device</h2>
+        <div className="p-4">
+          <DeviceUpload name="device" initialPath={r.device} initialUrl={deviceUrl} />
+        </div>
+      </section>
 
       <Section title="Dates">
         <Field label="Filing date" name="filing_date" value={r.filing_date} type="date" />

@@ -18,6 +18,7 @@ type Row = {
   application_no: string | null;
   filing_date: string | null;
   status: string | null;
+  device: string | null;
 };
 
 type Search = { q?: string; page?: string; saved?: string };
@@ -37,7 +38,7 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
 
   const supabase = await createClient();
   let query = supabase.from("trademarks")
-    .select("id, serial_no, client, mark, class, application_no, filing_date, status", { count: "exact" });
+    .select("id, serial_no, client, mark, class, application_no, filing_date, status, device", { count: "exact" });
   if (q) query = query.or(`client.ilike.%${q}%,mark.ilike.%${q}%,application_no.ilike.%${q}%`);
   const { data, count, error } = await query
     .order("serial_no", { ascending: false, nullsFirst: false })
@@ -45,6 +46,12 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
 
   const rows = (data ?? []) as Row[];
+  // Short-lived links for device thumbnails (the bucket is private).
+  const devicePaths = rows.map((r) => r.device).filter((d): d is string => !!d);
+  const { data: signed } = devicePaths.length
+    ? await supabase.storage.from("devices").createSignedUrls(devicePaths, 3600)
+    : { data: [] };
+  const thumb = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -97,7 +104,15 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
               return (
                 <tr key={t.id} className="group hover:bg-paper">
                   <td className="px-4 py-2.5 tabular-nums text-mute"><Link href={open} className="block">{t.serial_no ?? "—"}</Link></td>
-                  <td className="px-4 py-2.5"><Link href={open} className="block font-semibold text-ink group-hover:text-accent">{t.mark || "—"}</Link></td>
+                  <td className="px-4 py-2.5">
+                    <Link href={open} className="flex items-center gap-2.5 font-semibold text-ink group-hover:text-accent">
+                      {t.device && thumb.get(t.device) && (
+                        // eslint-disable-next-line @next/next/no-img-element -- signed URL from private storage
+                        <img src={thumb.get(t.device)} alt="" className="h-8 w-8 shrink-0 rounded border border-line bg-white object-contain" />
+                      )}
+                      {t.mark || "—"}
+                    </Link>
+                  </td>
                   <td className="px-4 py-2.5 text-graphite"><Link href={open} className="block">{t.client}</Link></td>
                   <td className="px-4 py-2.5 tabular-nums"><Link href={open} className="block">{t.class ?? "—"}</Link></td>
                   <td className="px-4 py-2.5 tabular-nums"><Link href={open} className="block">{t.application_no || "—"}</Link></td>

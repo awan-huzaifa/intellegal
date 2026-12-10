@@ -31,6 +31,7 @@ export type MatchRow = {
     registration_date: string | null;
     renewed_upto: string | null;
     remarks: string | null;
+    device: string | null;
   };
   journal_entries: {
     application_no: string;

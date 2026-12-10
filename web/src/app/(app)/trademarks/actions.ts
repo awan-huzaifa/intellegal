@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 export type TrademarkFormState = { error?: string };
 
 const TEXT = ["client", "mark", "application_no", "tmj_no", "device", "remarks", "status"] as const;
+const DEVICE_PATH = /^[0-9a-f-]{36}\.(png|jpg|webp)$/i;
+
 const DATES = [
   "filing_date", "priority_date", "show_cause_date", "response_date", "pa_filed_date", "acceptance_date",
   "publication_date", "tm11_date", "registration_date", "renewed_upto",
@@ -34,12 +36,23 @@ export async function saveTrademark(_prev: TrademarkFormState, form: FormData): 
   if (serial && !/^\d+$/.test(serial)) return { error: "Serial no. must be a whole number." };
   row.serial_no = serial ? +serial : null;
 
+  // Device = path of an image uploaded to the `devices` bucket by the form (or empty).
+  if (row.device && !DEVICE_PATH.test(String(row.device))) return { error: "Invalid device image. Please upload it again." };
+
   const supabase = await createClient();
+  const { data: before } = id
+    ? await supabase.from("trademarks").select("device").eq("id", id).maybeSingle()
+    : { data: null };
+
   const { data, error } = id
     ? await supabase.from("trademarks").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id).select("id")
     : await supabase.from("trademarks").insert(row).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Not saved: you may not have permission to change this record." };
+
+  // Replaced or removed image: delete the old file so storage doesn't fill with unused logos.
+  const old = before?.device as string | null | undefined;
+  if (old && old !== row.device && DEVICE_PATH.test(old)) await supabase.storage.from("devices").remove([old]);
 
   revalidatePath("/", "layout");
   redirect(`/trademarks?saved=${encodeURIComponent(String(row.mark))}`);

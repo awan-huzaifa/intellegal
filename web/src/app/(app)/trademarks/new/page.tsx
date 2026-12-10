@@ -16,7 +16,7 @@ export default async function NewTrademarkPage() {
       <PageHeader eyebrow="Trademarks" title="Add trademark">
         New marks are checked against every journal uploaded from now on.
       </PageHeader>
-      <TrademarkForm record={{ serial_no: nextSerial }} />
+      <TrademarkForm record={{ serial_no: nextSerial, status: "Pending" }} />
     </main>
   );
 }
