@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/ui";
+import { createClient } from "@/lib/supabase/server";
+import { fmtDate } from "@/lib/trademark-watch";
+import { TrademarkForm, type TrademarkRecord } from "../trademark-form";
+
+export const metadata: Metadata = { title: "Edit trademark · Trademarks" };
+
+export default async function EditTrademarkPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+
+  const supabase = await createClient();
+  const { data } = await supabase.from("trademarks").select("*").eq("id", id).maybeSingle();
+  if (!data) notFound();
+  const record = data as TrademarkRecord & { updated_at?: string };
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+      <PageHeader eyebrow="Trademarks" title={record.mark || "Edit trademark"}>
+        {record.client}{record.updated_at && <> · last updated {fmtDate(record.updated_at)}</>}
+      </PageHeader>
+      <TrademarkForm record={record} />
+    </main>
+  );
+}

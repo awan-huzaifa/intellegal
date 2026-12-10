@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Intellegal Pakistan brand tokens (taken from intellegalpk.com) */
+@theme {
+  --color-accent: #680810;
+  --color-accent-300: #d9b3ad;
+  --color-accent-50: #f4ebe8;
+  --color-accent-700: #4a050b;
+
+  --color-ink: #17181c;
+  --color-ink-2: #23252b;
+  --color-graphite: #3d4048;
+  --color-mute: #5e6169;
+  --color-line: #ddd6ca;
+  --color-line-dark: #3a3c43;
+  --color-stone: #eee8de;
+  --color-paper: #f7f4ee;
+
+  --color-success: #1f5c3f;
+  --color-warning: #8a5a00;
+  --color-danger: #9b1c1c;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: var(--font-newsreader), "Times New Roman", serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
