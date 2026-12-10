@@ -4,7 +4,7 @@ import { Card, PageHeader, linkCls } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { daysUntil, fmtDate } from "@/lib/trademark-watch";
 import { AutoRefresh } from "./auto-refresh";
-import { DeleteJournal } from "./delete-journal";
+import { DeletePdf } from "./delete-pdf";
 import { RetryButton } from "./retry-button";
 import { UploadForm } from "./upload-form";
 
@@ -62,19 +62,20 @@ function fmtDateTime(d: string) {
 
 export default async function JournalsPage() {
   const supabase = await createClient();
-  const [{ data: uploads, error: upErr }, { data: journals }, { data: reviewedRows }] = await Promise.all([
+  const [{ data: uploads, error: upErr }, { data: journals }, { data: doneUploads }] = await Promise.all([
     supabase.from("journal_uploads")
       .select("id, file_name, file_size, status, message, created_at, started_at, finished_at")
       .order("created_at", { ascending: false }).limit(10),
     supabase.from("journals")
       .select("id, journal_no, journal_date, publication_date, opposition_deadline, entry_count, page_count, file_name")
       .order("journal_no", { ascending: false }),
-    // Decisions per journal, so deleting can warn what would be lost.
-    supabase.from("matches").select("journal_entries!inner(journal_id)").neq("review_status", "pending"),
+    // Which journals still have their PDF in storage. "*" so this works before
+    // journal_pdf_delete.sql adds pdf_deleted_at (then every PDF counts as stored).
+    supabase.from("journal_uploads").select("*").eq("status", "done").not("journal_id", "is", null),
   ]);
-  const reviewed = new Map<string, number>();
-  for (const row of (reviewedRows ?? []) as unknown as { journal_entries: { journal_id: string } }[])
-    reviewed.set(row.journal_entries.journal_id, (reviewed.get(row.journal_entries.journal_id) ?? 0) + 1);
+  const storedMb = new Map<string, number>(); // journal id -> MB still stored
+  for (const u of (doneUploads ?? []) as { journal_id: string; file_size: number | null; pdf_deleted_at?: string | null }[])
+    if (!u.pdf_deleted_at) storedMb.set(u.journal_id, (storedMb.get(u.journal_id) ?? 0) + (u.file_size ?? 0) / 1048576);
   const uploadRows = (uploads ?? []) as Upload[];
   const journalRows = (journals ?? []) as JournalRow[];
   const now = new Date().getTime();
@@ -155,6 +156,9 @@ export default async function JournalsPage() {
                       <td className="px-4 py-3">
                         <span className="font-serif text-lg">No. {j.journal_no}</span>
                         {j.file_name && <span className="block text-xs text-mute">{j.file_name}</span>}
+                        <span className={`mt-0.5 block text-[11px] ${storedMb.has(j.id) ? "text-graphite" : "text-mute italic"}`}>
+                          {storedMb.has(j.id) ? `PDF stored · ${storedMb.get(j.id)!.toFixed(1)} MB` : "No PDF stored"}
+                        </span>
                       </td>
                       <td className="px-4 py-3">{fmtDate(j.journal_date)}</td>
                       <td className="px-4 py-3">{fmtDate(j.publication_date)}</td>
@@ -172,7 +176,7 @@ export default async function JournalsPage() {
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-start justify-end gap-3">
                           <Link href={`/trademark-watch/matches?journal=${j.journal_no}`} className={`${linkCls} py-1`}>Review matches →</Link>
-                          <DeleteJournal id={j.id} journalNo={j.journal_no} reviewed={reviewed.get(j.id) ?? 0} />
+                          {storedMb.has(j.id) && <DeletePdf journalId={j.id} journalNo={j.journal_no} sizeMb={storedMb.get(j.id)!} />}
                         </div>
                       </td>
                     </tr>

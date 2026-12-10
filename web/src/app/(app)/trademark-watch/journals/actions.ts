@@ -3,28 +3,32 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 
-/** Deletes a journal with its entries and matches (DB cascade), its upload records and its PDFs. */
-export async function deleteJournal(journalId: string): Promise<{ error?: string }> {
+/**
+ * Deletes a journal's PDF file(s) from storage to save space. The journal, its entries,
+ * matches and review decisions are kept. Reprocessing it later needs a fresh upload.
+ */
+export async function deleteJournalPdf(journalId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
 
-  const { data: uploads, error: upErr } = await supabase
-    .from("journal_uploads").select("id, file_path, status").eq("journal_id", journalId);
-  if (upErr) return { error: upErr.message };
-  if (uploads?.some((u) => u.status === "queued" || u.status === "processing"))
-    return { error: "This journal is still being processed. Try again when it's done." };
+  const { data: uploads, error } = await supabase
+    .from("journal_uploads").select("id, file_path")
+    .eq("journal_id", journalId).eq("status", "done").is("pdf_deleted_at", null);
+  if (error) return { error: error.message.includes("pdf_deleted_at") ? "Run supabase/journal_pdf_delete.sql first." : error.message };
+  if (!uploads?.length) return { error: "No stored PDF for this journal." };
+  const ids = uploads.map((u) => u.id);
 
-  const { data: deleted, error: delErr } = await supabase
-    .from("journals").delete().eq("id", journalId).select("id");
-  if (delErr) return { error: delErr.message };
-  if (!deleted?.length)
-    return { error: "Journal not deleted. Has supabase/journal_delete.sql been run?" };
+  // Mark first: this also proves we're allowed to, before anything is removed.
+  const { data: marked, error: markErr } = await supabase
+    .from("journal_uploads").update({ pdf_deleted_at: new Date().toISOString() }).in("id", ids).select("id");
+  if (markErr) return { error: markErr.message };
+  if (!marked?.length) return { error: "Not allowed. Run supabase/journal_pdf_delete.sql first." };
 
-  // Cleanup after the journal is gone. Failures here leave only orphaned files, so don't block on them.
-  if (uploads?.length) {
-    await supabase.from("journal_uploads").delete().in("id", uploads.map((u) => u.id));
-    await supabase.storage.from("journals").remove(uploads.map((u) => u.file_path));
+  const { data: removed, error: rmErr } = await supabase.storage.from("journals").remove(uploads.map((u) => u.file_path));
+  if (rmErr || !removed?.length) {
+    await supabase.from("journal_uploads").update({ pdf_deleted_at: null }).in("id", ids);
+    return { error: rmErr?.message ?? "The PDF could not be removed. Run supabase/journal_pdf_delete.sql first." };
   }
 
-  revalidatePath("/", "layout");
+  revalidatePath("/trademark-watch/journals");
   return {};
 }
