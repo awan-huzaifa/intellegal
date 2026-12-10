@@ -104,10 +104,10 @@ export function TrademarkForm({ record = {}, deviceUrl }: { record?: TrademarkRe
         <Field label="PA filed" name="pa_filed_date" value={r.pa_filed_date} type="date" />
         <Field label="Acceptance" name="acceptance_date" value={r.acceptance_date} type="date" />
         <Field label="Publication" name="publication_date" value={r.publication_date} type="date" />
+        <Field label="TMJ no." name="tmj_no" value={r.tmj_no} />
         <Field label="TM-11" name="tm11_date" value={r.tm11_date} type="date" />
         <Field label="Registration" name="registration_date" value={r.registration_date} type="date" />
         <Field label="Renewed up to" name="renewed_upto" value={r.renewed_upto} type="date" />
-        <Field label="TMJ no." name="tmj_no" value={r.tmj_no} />
       </Section>
 
       <section className="rounded-lg border border-line bg-white p-4">
