@@ -23,7 +23,7 @@ export const HOME: NavItem = {
 
 export const TOOLS: NavItem[] = [
   {
-    name: "Trademarks",
+    name: "Trademarks Data",
     href: "/trademarks",
     icon: "folder",
     description: "The firm's trademark records for every client: search, add and edit.",

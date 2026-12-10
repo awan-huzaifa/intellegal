@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/trademark-watch";
 import { INACTIVE_STATUSES } from "@/lib/types";
 
-export const metadata: Metadata = { title: "Trademarks" };
+export const metadata: Metadata = { title: "Trademarks Data" };
 
 const PAGE_SIZE = 50;
 
@@ -58,7 +58,7 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <PageHeader eyebrow="Records" title="Trademarks">
+        <PageHeader eyebrow="Records" title="Trademarks Data">
           Every mark the firm handles. These are the marks checked against each new Trade Marks Journal.
         </PageHeader>
         <Link href="/trademarks/new"

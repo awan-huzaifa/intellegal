@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { HOME, TOOLS, type IconName, type NavItem } from "@/lib/tools";
 import { signOut } from "@/app/login/actions";
 
@@ -27,17 +27,39 @@ export function Icon({ name, className = "h-5 w-5" }: { name: IconName; classNam
 
 function NavLink({ item, pathname, onNavigate }: { item: NavItem; pathname: string; onNavigate?: () => void }) {
   const inSection = pathname === item.href || pathname.startsWith(item.href + "/");
-  return (
-    <div>
-      <Link href={item.href} onClick={onNavigate} title={item.description}
-        className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition ${
-          inSection ? "bg-accent text-white shadow-[inset_3px_0_0_var(--color-accent-300)]" : "text-white/70 hover:bg-ink-2 hover:text-white"}`}>
+  const [expanded, setExpanded] = useState(inSection);
+
+  // Opening a page inside the tool (e.g. from Home) expands it.
+  useEffect(() => {
+    if (inSection) setExpanded(true);
+  }, [inSection]);
+
+  const rowClass = `flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition ${
+    inSection ? "bg-accent text-white shadow-[inset_3px_0_0_var(--color-accent-300)]" : "text-white/70 hover:bg-ink-2 hover:text-white"}`;
+
+  if (!item.pages) {
+    return (
+      <Link href={item.href} onClick={onNavigate} title={item.description} className={rowClass}>
         <Icon name={item.icon} />
         {item.name}
       </Link>
-      {item.pages && inSection && (
+    );
+  }
+
+  return (
+    <div>
+      <button type="button" onClick={() => setExpanded((v) => !v)} title={item.description}
+        aria-expanded={expanded} className={rowClass}>
+        <Icon name={item.icon} />
+        <span className="flex-1">{item.name}</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"
+          className={`h-4 w-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden>
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {expanded && (
         <div className="ml-[22px] mt-1 space-y-0.5 border-l border-line-dark pl-3">
-          {item.pages.map((p) => {
+          {item.pages?.map((p) => {
             const active = pathname === p.href;
             return (
               <Link key={p.href} href={p.href} onClick={onNavigate}

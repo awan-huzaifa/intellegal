@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/trademark-watch";
 import { TrademarkForm, type TrademarkRecord } from "../trademark-form";
 
-export const metadata: Metadata = { title: "Edit trademark · Trademarks" };
+export const metadata: Metadata = { title: "Edit trademark · Trademarks Data" };
 
 export default async function EditTrademarkPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +21,7 @@ export default async function EditTrademarkPage({ params }: { params: Promise<{ 
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
-      <PageHeader eyebrow="Trademarks" title={record.mark || "Edit trademark"}>
+      <PageHeader eyebrow="Trademarks Data" title={record.mark || "Edit trademark"}>
         {record.client}{record.updated_at && <> · last updated {fmtDate(record.updated_at)}</>}
       </PageHeader>
       <TrademarkForm record={record} deviceUrl={signed?.signedUrl ?? null} />

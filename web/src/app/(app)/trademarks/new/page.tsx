@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { TrademarkForm } from "../trademark-form";
 
-export const metadata: Metadata = { title: "Add trademark · Trademarks" };
+export const metadata: Metadata = { title: "Add trademark · Trademarks Data" };
 
 export default async function NewTrademarkPage() {
   const supabase = await createClient();
@@ -13,7 +13,7 @@ export default async function NewTrademarkPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
-      <PageHeader eyebrow="Trademarks" title="Add trademark">
+      <PageHeader eyebrow="Trademarks Data" title="Add trademark">
         New marks are checked against every journal uploaded from now on.
       </PageHeader>
       <TrademarkForm record={{ serial_no: nextSerial, status: "Pending" }} />
