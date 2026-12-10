@@ -8,7 +8,8 @@ import csv
 import sys
 from pathlib import Path
 
-from app.db import get_supabase
+import _engine  # noqa: F401  (puts web/ on the import path)
+from trademark_engine.db import get_supabase
 
 CSV_PATH = Path(__file__).resolve().parent.parent / "trademarks_clean.csv"
 INT_COLS = {"serial_no", "class"}

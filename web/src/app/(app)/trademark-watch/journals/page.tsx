@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { daysUntil, fmtDate } from "@/lib/trademark-watch";
 import { AutoRefresh } from "./auto-refresh";
 import { DeleteJournal } from "./delete-journal";
+import { RetryButton } from "./retry-button";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Journals · Trademark Watch" };
@@ -16,8 +17,19 @@ type Upload = {
   status: "queued" | "processing" | "done" | "failed";
   message: string | null;
   created_at: string;
+  started_at: string | null;
   finished_at: string | null;
 };
+
+const MINUTE = 60_000;
+
+/** Failed, never started (trigger lost), or processing far longer than a journal takes (crashed). */
+function needsRetry(u: Upload, now: number) {
+  if (u.status === "failed") return true;
+  if (u.status === "queued") return now - new Date(u.created_at).getTime() > 2 * MINUTE;
+  if (u.status === "processing") return !!u.started_at && now - new Date(u.started_at).getTime() > 10 * MINUTE;
+  return false;
+}
 
 type JournalRow = {
   id: string;
@@ -52,7 +64,7 @@ export default async function JournalsPage() {
   const supabase = await createClient();
   const [{ data: uploads, error: upErr }, { data: journals }, { data: reviewedRows }] = await Promise.all([
     supabase.from("journal_uploads")
-      .select("id, file_name, file_size, status, message, created_at, finished_at")
+      .select("id, file_name, file_size, status, message, created_at, started_at, finished_at")
       .order("created_at", { ascending: false }).limit(10),
     supabase.from("journals")
       .select("id, journal_no, journal_date, publication_date, opposition_deadline, entry_count, page_count, file_name")
@@ -65,6 +77,7 @@ export default async function JournalsPage() {
     reviewed.set(row.journal_entries.journal_id, (reviewed.get(row.journal_entries.journal_id) ?? 0) + 1);
   const uploadRows = (uploads ?? []) as Upload[];
   const journalRows = (journals ?? []) as JournalRow[];
+  const now = new Date().getTime();
   const working = uploadRows.some((u) => u.status === "queued" || u.status === "processing");
 
   return (
@@ -103,12 +116,13 @@ export default async function JournalsPage() {
                       <p className="text-xs text-mute">
                         {fmtDateTime(u.created_at)}
                         {u.file_size ? ` · ${(u.file_size / 1048576).toFixed(1)} MB` : ""}
-                        {u.status === "queued" && " · Waiting for the processing service"}
+                        {u.status === "queued" && " · Waiting to start"}
                       </p>
                       {u.message && u.status !== "queued" && (
                         <p className={`mt-0.5 text-xs ${u.status === "failed" ? "text-danger" : "text-graphite"}`}>{u.message}</p>
                       )}
                     </div>
+                    {needsRetry(u, now) && <RetryButton uploadId={u.id} />}
                   </li>
                 ))}
               </ul>

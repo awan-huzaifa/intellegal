@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { triggerProcessing } from "./trigger";
 
 const MAX_MB = 100;
 
@@ -33,13 +34,21 @@ export function UploadForm() {
         .from("journals")
         .upload(path, file, { contentType: "application/pdf", upsert: false });
       if (upErr) throw upErr;
-      const { error: dbErr } = await supabase
+      const { data: row, error: dbErr } = await supabase
         .from("journal_uploads")
-        .insert({ file_path: path, file_name: file.name, file_size: file.size });
+        .insert({ file_path: path, file_name: file.name, file_size: file.size })
+        .select("id")
+        .single();
       if (dbErr) throw dbErr;
       setFile(null);
       if (input.current) input.current.value = "";
       router.refresh();
+      // Start processing now. Runs ~1 minute; the list below follows progress via auto-refresh.
+      // Locally there's no function (404) and the upload waits for api/worker.py instead.
+      triggerProcessing(row.id).then((res) => {
+        if (!res.ok && !("noFunction" in res)) setError(res.error);
+        router.refresh();
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed");
     } finally {

@@ -1,63 +1,23 @@
-"""Background worker: processes journal PDFs uploaded from the web app.
+"""Local worker: processes journal PDFs uploaded from the web app, for local development.
 
-Polls the `journal_uploads` table for 'queued' rows, downloads the PDF from the
-private 'journals' storage bucket, runs process_journal(), and records the result.
+In production the Vercel function (web/api/process.py) processes each upload as soon as
+it's made, so this isn't needed there. Locally, `npm run dev` doesn't run Python
+functions, so uploads wait as 'queued' until this worker picks them up.
 
-Run (from the api folder) and leave it running:
+Run (from the api folder):
     .venv\\Scripts\\python worker.py
 """
 import logging
-import tempfile
 import time
-import traceback
-from datetime import datetime, timezone
-from pathlib import Path
 
-from app.db import get_supabase
-from load_journal import JournalError, process_journal
+import _engine  # noqa: F401  (puts web/ on the import path)
+from trademark_engine.db import get_supabase
+from trademark_engine.jobs import claim_next, run
 
 POLL_SECONDS = 5
-BUCKET = "journals"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 log = logging.getLogger("worker")
-
-
-def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
-def claim_next(sb):
-    """Atomically move the oldest queued upload to 'processing' and return it (or None)."""
-    queued = (sb.table("journal_uploads").select("*").eq("status", "queued")
-              .order("created_at").limit(1).execute().data)
-    if not queued:
-        return None
-    job = queued[0]
-    claimed = (sb.table("journal_uploads")
-               .update({"status": "processing", "started_at": now(), "message": "Starting…"})
-               .eq("id", job["id"]).eq("status", "queued").execute().data)
-    return claimed[0] if claimed else None  # another worker took it
-
-
-def run_job(sb, job):
-    def progress(msg: str):
-        log.info("[%s] %s", job["file_name"], msg)
-        sb.table("journal_uploads").update({"message": msg[:500]}).eq("id", job["id"]).execute()
-
-    with tempfile.TemporaryDirectory() as tmp:
-        pdf = Path(tmp) / "journal.pdf"
-        progress("Downloading PDF…")
-        pdf.write_bytes(sb.storage.from_(BUCKET).download(job["file_path"]))
-        result = process_journal(str(pdf), job["file_name"], log=progress)
-
-    sb.table("journal_uploads").update({
-        "status": "done",
-        "finished_at": now(),
-        "journal_id": result.pop("journal_id"),
-        "stats": result,
-        "message": f"Journal No.{result['journal_no']}: {result['entries']:,} entries, {result['matches']:,} matches",
-    }).eq("id", job["id"]).execute()
 
 
 def main():
@@ -76,14 +36,10 @@ def main():
 
         log.info("Processing %s", job["file_name"])
         try:
-            run_job(sb, job)
+            run(sb, job, log=log.info)
             log.info("Finished %s", job["file_name"])
-        except Exception as e:
-            log.error("Failed %s\n%s", job["file_name"], traceback.format_exc())
-            msg = str(e) if isinstance(e, JournalError) else f"Processing failed: {e}"
-            sb.table("journal_uploads").update({
-                "status": "failed", "finished_at": now(), "message": msg[:500],
-            }).eq("id", job["id"]).execute()
+        except Exception:
+            log.exception("Failed %s", job["file_name"])
 
 
 if __name__ == "__main__":

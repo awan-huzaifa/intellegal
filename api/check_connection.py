@@ -2,7 +2,8 @@
 
 Run from the api folder:  .venv\\Scripts\\python check_connection.py
 """
-from app.db import get_supabase
+import _engine  # noqa: F401  (puts web/ on the import path)
+from trademark_engine.db import get_supabase
 
 
 def main():

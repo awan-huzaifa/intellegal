@@ -1,0 +1,7 @@
+# Python packages for the Vercel function (api/process.py) and trademark_engine.
+# Local development uses api/requirements.txt (a superset of this) in api/.venv.
+supabase>=2.10
+pymupdf>=1.25
+rapidfuzz>=3.10
+metaphone>=0.6
+numpy>=1.26
