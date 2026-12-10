@@ -12,7 +12,7 @@ const PAGE_SIZE = 100;
 
 type Search = {
   journal?: string;
-  review?: string; // pending | not_conflict | oppose | all
+  review?: string; // pending | not_conflict | oppose | common_word | cleared | all
   classes?: string; // close (same + related) | same | all
   inactive?: string; // "1" to include abandoned/lapsed client marks
   own?: string; // "1" to include the client's own applications
@@ -88,7 +88,7 @@ export default async function ReviewMatchesPage({ searchParams }: { searchParams
         <h1 className="mt-1 font-serif text-3xl text-ink sm:text-4xl">Review matches</h1>
         <p className="mt-2 max-w-2xl text-sm text-mute">
           Published marks scoring 75% or more against a client mark on spelling, sound or containment.
-          Mark each one as not a conflict or to oppose.
+          Mark each one as not a conflict, to oppose, or as a common word (shares only an ordinary word).
         </p>
       </header>
 
@@ -131,7 +131,7 @@ export default async function ReviewMatchesPage({ searchParams }: { searchParams
       <section className="space-y-3 rounded-lg border border-line bg-white px-4 py-4">
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <FilterGroup label="Review">
-            {(["pending", "oppose", "not_conflict", "all"] as const).map((r) => (
+            {(["pending", "oppose", "not_conflict", "common_word", "all"] as const).map((r) => (
               <Link key={r} href={href(sp, { review: r })} className={chip(review === r)}>
                 {r === "all" ? "All" : REVIEW_LABELS[r as ReviewStatus]}
               </Link>

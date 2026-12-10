@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { REVIEW_LABELS, type MatchRow, type ReviewStatus } from "@/lib/types";
 import { daysUntil, fmtDate } from "@/lib/trademark-watch";
-import { updateReview } from "./actions";
+import { getCommonWords, saveCommonWord, updateReview } from "./actions";
 import { PILL, ReviewControls } from "./review-controls";
 
 type Review = { status: ReviewStatus; notes: string | null };
@@ -32,6 +32,36 @@ export function MatchesTable({ rows }: { rows: MatchRow[] }) {
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const [saving, startSaving] = useTransition();
   const [dirty, setDirty] = useState(false);
+  // Common words recorded per match; loaded when a "Common word" match is opened.
+  const [words, setWords] = useState<Record<string, string[]>>({});
+  // Message shown in a match's card after saving, e.g. how many other matches were auto-cleared.
+  const [notices, setNotices] = useState<Record<string, string | null>>({});
+
+  /** Applies statuses the server changed on other matches (auto-cleared or put back to pending). */
+  function applyOthers(ids: string[] | undefined, status: ReviewStatus, note: string | null) {
+    if (!ids?.length) return;
+    setReviews((r) => {
+      const x = { ...r };
+      for (const oid of ids) x[oid] = { status, notes: note };
+      return x;
+    });
+    setWords((w) => {
+      const x = { ...w };
+      for (const oid of ids) delete x[oid]; // reload on open
+      return x;
+    });
+  }
+
+  const openRow = open !== null ? rows[open] : undefined;
+  const openStatus = openRow ? (reviews[openRow.id]?.status ?? openRow.review_status) : undefined;
+  const openId = openRow?.id;
+  const needWords = openStatus === "common_word" && !!openId && !(openId in words);
+  useEffect(() => {
+    if (!needWords || !openId) return;
+    let live = true;
+    getCommonWords(openId).then((w) => { if (live) setWords((x) => ({ ...x, [openId]: w })); });
+    return () => { live = false; };
+  }, [needWords, openId]);
 
   const reviewOf = (m: MatchRow): Review => reviews[m.id] ?? { status: m.review_status, notes: m.review_notes };
 
@@ -40,12 +70,42 @@ export function MatchesTable({ rows }: { rows: MatchRow[] }) {
     setReviews((r) => ({ ...r, [m.id]: { status, notes } }));
     setErrors((e) => ({ ...e, [m.id]: null }));
     setDirty(true);
+    setWords((w) => ({ ...w, [m.id]: [] })); // any other decision clears recorded words
+    setNotices((n) => ({ ...n, [m.id]: null }));
     startSaving(async () => {
       try {
-        await updateReview(m.id, status, notes);
+        const { reverted } = await updateReview(m.id, status, notes);
+        applyOthers(reverted, "pending", null);
+        if (reverted.length)
+          setNotices((n) => ({ ...n, [m.id]: `${reverted.length} match${reverted.length === 1 ? "" : "es"} auto-cleared by this one went back to Pending.` }));
       } catch (err) {
         setReviews((r) => ({ ...r, [m.id]: prev }));
         setErrors((e) => ({ ...e, [m.id]: err instanceof Error ? err.message : "Could not save" }));
+      }
+    });
+  }
+
+  function saveCommon(m: MatchRow, list: string[], notes: string | null) {
+    const prev = reviewOf(m);
+    const prevWords = words[m.id];
+    setReviews((r) => ({ ...r, [m.id]: { status: "common_word", notes } }));
+    setWords((w) => ({ ...w, [m.id]: list }));
+    setErrors((e) => ({ ...e, [m.id]: null }));
+    setDirty(true);
+    startSaving(async () => {
+      const res = await saveCommonWord(m.id, list, notes);
+      if (!res.error) {
+        applyOthers(res.reverted, "pending", null);
+        applyOthers(res.autoCleared, "common_word", `Auto-cleared: shares only "${list.join(", ")}"`);
+        const n = res.autoCleared?.length ?? 0;
+        setNotices((x) => ({ ...x, [m.id]: n
+          ? `Also cleared ${n} other pending match${n === 1 ? "" : "es"} that share only “${list.join(", ")}”. They're under the Common word filter.`
+          : "No other pending matches share only these words." }));
+      }
+      if (res.error) {
+        setReviews((r) => ({ ...r, [m.id]: prev }));
+        setWords((w) => { const x = { ...w }; if (prevWords) x[m.id] = prevWords; else delete x[m.id]; return x; });
+        setErrors((e) => ({ ...e, [m.id]: res.error ?? null }));
       }
     });
   }
@@ -124,6 +184,9 @@ export function MatchesTable({ rows }: { rows: MatchRow[] }) {
           key={rows[open].id}
           m={rows[open]}
           review={reviewOf(rows[open])}
+          words={words[rows[open].id] ?? null}
+          notice={notices[rows[open].id] ?? null}
+          onSaveCommon={(w, n) => saveCommon(rows[open], w, n)}
           position={`${open + 1} of ${rows.length}`}
           saving={saving}
           error={errors[rows[open].id]}
@@ -137,9 +200,12 @@ export function MatchesTable({ rows }: { rows: MatchRow[] }) {
   );
 }
 
-function MatchDetail({ m, review, position, saving, error, onSave, onPrev, onNext, onClose }: {
+function MatchDetail({ m, review, words, notice, position, saving, error, onSave, onSaveCommon, onPrev, onNext, onClose }: {
   m: MatchRow;
   review: Review;
+  words: string[] | null;
+  notice: string | null;
+  onSaveCommon: (words: string[], notes: string | null) => void;
   position: string;
   saving: boolean;
   error?: string | null;
@@ -252,7 +318,10 @@ function MatchDetail({ m, review, position, saving, error, onSave, onPrev, onNex
 
         {/* Footer: decision */}
         <div className="border-t border-line bg-white px-5 py-4">
-          <ReviewControls status={review.status} notes={review.notes} onSave={onSave} saving={saving} error={error} />
+          <ReviewControls status={review.status} notes={review.notes} words={words}
+            clientMark={t.mark} publishedMark={e.mark}
+            onSave={onSave} onSaveCommon={onSaveCommon} saving={saving} error={error} />
+          {notice && <p className="mt-2 rounded-md bg-graphite/10 px-3 py-2 text-xs text-graphite">{notice}</p>}
           <div className="mt-3 flex items-center justify-between text-xs text-mute">
             <button onClick={onPrev} disabled={!onPrev} className="rounded px-2 py-1 hover:bg-stone disabled:opacity-30">← Previous</button>
             <span className="hidden sm:inline">{position} · use ← → to move, Esc to close</span>

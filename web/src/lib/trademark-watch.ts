@@ -13,7 +13,7 @@ export const COUNT_SELECT = "id, trademarks!inner(id), journal_entries!inner(id)
 
 export type MatchFilters = {
   journalId?: string;
-  review?: string; // pending | not_conflict | oppose | all
+  review?: string; // pending | not_conflict | oppose | common_word | cleared (not_conflict + common_word) | all
   classes?: string; // close | same | all
   includeInactive?: boolean;
   includeOwn?: boolean;
@@ -33,7 +33,8 @@ export function matchesQuery(
 
   let query = supabase.from("matches").select(select, opts).gte("score", f.minScore ?? 75);
   if (f.journalId) query = query.eq("journal_entries.journal_id", f.journalId);
-  if (review !== "all") query = query.eq("review_status", review);
+  if (review === "cleared") query = query.in("review_status", ["not_conflict", "common_word"]);
+  else if (review !== "all") query = query.eq("review_status", review);
   if (classes === "close") query = query.in("class_relation", ["same", "related"]);
   if (classes === "same") query = query.eq("class_relation", "same");
   if (!f.includeOwn) query = query.eq("is_own_mark", false);

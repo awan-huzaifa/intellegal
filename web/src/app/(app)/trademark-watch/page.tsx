@@ -26,7 +26,7 @@ export default async function TrademarkWatchOverview() {
       .or(`status.is.null,status.not.in.(${INACTIVE_STATUSES.map((s) => `"${s}"`).join(",")})`),
     matchesQuery(supabase, scope, COUNT_SELECT, head),
     matchesQuery(supabase, { ...all, review: "oppose" }, COUNT_SELECT, head),
-    matchesQuery(supabase, { ...all, review: "not_conflict" }, COUNT_SELECT, head),
+    matchesQuery(supabase, { ...all, review: "cleared" }, COUNT_SELECT, head),
     matchesQuery(supabase, scope, MATCH_SELECT).order("score", { ascending: false }).order("id").limit(8),
   ]);
   const topRows = (top.data ?? []) as unknown as MatchRow[];
@@ -71,7 +71,7 @@ export default async function TrademarkWatchOverview() {
             <Stat label="To oppose" value={(oppose.count ?? 0).toLocaleString()}
               hint="Marked Oppose" href={`/trademark-watch/matches?${q}review=oppose&classes=all&inactive=1`} />
             <Stat label="Cleared" value={(cleared.count ?? 0).toLocaleString()} tone="success"
-              hint="Marked Not a conflict" href={`/trademark-watch/matches?${q}review=not_conflict&classes=all&inactive=1`} />
+              hint="Not a conflict or Common word" href={`/trademark-watch/matches?${q}review=cleared&classes=all&inactive=1`} />
           </section>
 
           <Card title="Strongest matches awaiting review"

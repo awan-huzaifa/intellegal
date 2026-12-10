@@ -37,6 +37,7 @@ export const TOOLS: NavItem[] = [
       { name: "Overview", href: "/trademark-watch" },
       { name: "Review matches", href: "/trademark-watch/matches" },
       { name: "Journals", href: "/trademark-watch/journals" },
+      { name: "Common words", href: "/trademark-watch/common-words" },
     ],
   },
 ];

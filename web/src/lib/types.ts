@@ -1,9 +1,10 @@
-export type ReviewStatus = "pending" | "not_conflict" | "oppose";
+export type ReviewStatus = "pending" | "not_conflict" | "oppose" | "common_word";
 
 export const REVIEW_LABELS: Record<ReviewStatus, string> = {
   pending: "Pending",
   not_conflict: "Not a conflict",
   oppose: "Oppose",
+  common_word: "Common word",
 };
 
 export const INACTIVE_STATUSES = ["Abandoned", "Lapsed", "Not interested", "Refused", "REFUSED", "Withdrawn"];

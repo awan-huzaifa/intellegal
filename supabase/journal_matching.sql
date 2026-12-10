@@ -48,7 +48,7 @@ create table if not exists public.matches (
   class_relation    text not null check (class_relation in ('same', 'related', 'other')),
   is_own_mark       boolean not null default false,  -- journal entry is our client's own application
   review_status     text not null default 'pending'
-                    check (review_status in ('pending', 'not_conflict', 'oppose')),
+                    check (review_status in ('pending', 'not_conflict', 'oppose', 'common_word')),
   review_notes      text,
   reviewed_at       timestamptz,
   created_at        timestamptz not null default now(),
