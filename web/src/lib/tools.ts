@@ -29,6 +29,12 @@ export const TOOLS: NavItem[] = [
     description: "The firm's trademark records for every client: search, add and edit.",
   },
   {
+    name: "Clients",
+    href: "/clients",
+    icon: "users",
+    description: "The firm's client directory: codes, names and nationality.",
+  },
+  {
     name: "Trademark Watch",
     href: "/trademark-watch",
     icon: "shield",

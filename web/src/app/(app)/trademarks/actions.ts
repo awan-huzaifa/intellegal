@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export type TrademarkFormState = { error?: string };
 
-const TEXT = ["client", "mark", "application_no", "tmj_no", "device", "remarks", "status"] as const;
+const TEXT = ["client", "mark", "application_no", "tmj_no", "device", "device_title", "goods", "remarks", "status"] as const;
 const DEVICE_PATH = /^[0-9a-f-]{36}\.(png|jpg|webp)$/i;
 
 const DATES = [
@@ -31,6 +31,10 @@ export async function saveTrademark(_prev: TrademarkFormState, form: FormData): 
   const cls = String(form.get("class") ?? "").trim();
   if (cls && !/^\d+$/.test(cls)) return { error: "Class must be a whole number." };
   row.class = cls ? +cls : null;
+
+  const useSince = String(form.get("use_since") ?? "").trim();
+  if (useSince && !/^\d+$/.test(useSince)) return { error: "Use since must be a whole number." };
+  row.use_since = useSince ? +useSince : null;
 
   const serial = String(form.get("serial_no") ?? "").trim();
   if (serial && !/^\d+$/.test(serial)) return { error: "Serial no. must be a whole number." };

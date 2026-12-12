@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState } from "react";
 import { DatePicker } from "@/components/date-picker";
 import { DeviceUpload } from "@/components/device-upload";
+import { SuggestInput } from "@/components/suggest-input";
 import { saveTrademark, type TrademarkFormState } from "./actions";
 
 export type TrademarkRecord = {
@@ -14,6 +15,9 @@ export type TrademarkRecord = {
   class?: number | null;
   application_no?: string | null;
   device?: string | null;
+  device_title?: string | null;
+  goods?: string | null;
+  use_since?: number | null;
   status?: string | null;
   tmj_no?: string | null;
   remarks?: string | null;
@@ -72,7 +76,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function TrademarkForm({ record = {}, deviceUrl }: { record?: TrademarkRecord; deviceUrl?: string | null }) {
+export function TrademarkForm({ record = {}, deviceUrl, clientNames = [] }: {
+  record?: TrademarkRecord;
+  deviceUrl?: string | null;
+  clientNames?: string[];
+}) {
   const [state, action, saving] = useActionState<TrademarkFormState, FormData>(saveTrademark, {});
   const r = record;
 
@@ -81,17 +89,30 @@ export function TrademarkForm({ record = {}, deviceUrl }: { record?: TrademarkRe
       {r.id && <input type="hidden" name="id" value={r.id} />}
 
       <Section title="Mark">
-        <Field label="Client" name="client" value={r.client} required wide />
+        <div className="sm:col-span-2">
+          <span className="text-xs font-medium text-graphite">Client<span className="text-accent"> *</span></span>
+          <SuggestInput name="client" options={clientNames} defaultValue={r.client} required className="mt-1" />
+          <span className="mt-0.5 block text-[11px] text-mute">Start typing to pick an existing client, or enter a new name.</span>
+        </div>
         <Field label="Serial no." name="serial_no" value={r.serial_no} type="number" />
         <Field label="Mark" name="mark" value={r.mark} required wide />
         <Field label="Class" name="class" value={r.class} type="number" />
         <Field label="Application no." name="application_no" value={r.application_no} />
         <Field label="Status" name="status" value={r.status} />
+        <Field label="Use since" name="use_since" value={r.use_since} type="number" />
+        <label className="block sm:col-span-2 lg:col-span-3">
+          <span className="text-xs font-medium text-graphite">Goods</span>
+          <textarea name="goods" defaultValue={r.goods ?? ""} rows={2} className={`${input} mt-1 resize-y`} />
+        </label>
       </Section>
 
       <section className="rounded-lg border border-line bg-white">
         <h2 className="border-b border-line px-4 py-3 font-serif text-lg text-ink">Device</h2>
-        <div className="p-4">
+        <div className="space-y-4 p-4">
+          <label className="block max-w-xl">
+            <span className="text-xs font-medium text-graphite">Title of device</span>
+            <input name="device_title" defaultValue={r.device_title ?? ""} autoComplete="off" className={`${input} mt-1`} />
+          </label>
           <DeviceUpload name="device" initialPath={r.device} initialUrl={deviceUrl} />
         </div>
       </section>
