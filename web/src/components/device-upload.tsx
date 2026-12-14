@@ -6,6 +6,15 @@ import { createClient } from "@/lib/supabase/client";
 const MAX_MB = 5;
 const TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 
+/** The first image file on the clipboard, if any. */
+function imageFrom(data: DataTransfer | null): File | null {
+  if (!data) return null;
+  for (const item of Array.from(data.items)) {
+    if (item.kind === "file" && item.type.startsWith("image/")) return item.getAsFile();
+  }
+  return null;
+}
+
 /**
  * One device (logo) image for a trademark. The file goes straight from the browser to the
  * private `devices` bucket; the form then submits its storage path under `name`.
@@ -25,6 +34,41 @@ export function DeviceUpload({ name, initialPath, initialUrl }: {
 
   // Free the local preview URL when it's replaced.
   useEffect(() => () => { if (preview?.startsWith("blob:")) URL.revokeObjectURL(preview); }, [preview]);
+
+  // Paste (Ctrl+V) an image anywhere on the page, e.g. a logo copied from Word, a website or a screenshot.
+  // Pasting into a text box still pastes text there, unless the clipboard holds only an image.
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      const image = imageFrom(e.clipboardData);
+      if (!image) return;
+      const t = e.target as HTMLElement | null;
+      const inTextField = !!t && (t.isContentEditable || ["INPUT", "TEXTAREA"].includes(t.tagName));
+      if (inTextField && e.clipboardData?.getData("text/plain").trim()) return;
+      e.preventDefault();
+      pickRef.current(image);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, []);
+
+  /** "Paste image" button: read the clipboard directly (the browser may ask for permission). */
+  async function pasteFromClipboard() {
+    setError(null);
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith("image/"));
+        if (type) {
+          const blob = await item.getType(type);
+          return pick(new File([blob], `pasted.${type.split("/")[1]}`, { type: blob.type || type }));
+        }
+      }
+      setError("No image on the clipboard. Copy the device image first (right-click → Copy).");
+    } catch {
+      setError("Couldn't read the clipboard here. Click on the page and press Ctrl+V instead.");
+    }
+  }
 
   async function pick(file: File | undefined | null) {
     setError(null);
@@ -69,14 +113,19 @@ export function DeviceUpload({ name, initialPath, initialUrl }: {
               className="block rounded-md border border-line px-3 py-1.5 text-xs font-medium text-graphite hover:bg-stone disabled:opacity-50">
               {busy ? "Uploading…" : "Replace image"}
             </button>
+            <button type="button" onClick={pasteFromClipboard} disabled={busy}
+              className="block rounded-md border border-line px-3 py-1.5 text-xs font-medium text-graphite hover:bg-stone disabled:opacity-50">
+              Paste image
+            </button>
             <button type="button" onClick={remove} disabled={busy}
               className="block rounded-md px-3 py-1.5 text-xs font-medium text-mute hover:bg-accent-50 hover:text-danger">
               Remove
             </button>
-            <p className="text-[11px] text-mute">Saved when you save the trademark.</p>
+            <p className="text-[11px] text-mute">Or press Ctrl+V to paste a new one.<br />Saved when you save the trademark.</p>
           </div>
         </div>
       ) : (
+        <div className="space-y-2">
         <button type="button" onClick={() => input.current?.click()} disabled={busy}
           onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
@@ -88,9 +137,16 @@ export function DeviceUpload({ name, initialPath, initialUrl }: {
             <circle cx="9" cy="10" r="1.8" />
             <path d="M20.5 16l-5-5-8 8.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="mt-2 text-sm font-medium text-ink">{busy ? "Uploading…" : "Drop the device image here, or click to choose"}</span>
-          <span className="text-xs text-mute">PNG, JPG or WEBP · up to {MAX_MB} MB</span>
+          <span className="mt-2 text-sm font-medium text-ink">
+            {busy ? "Uploading…" : "Drop the device image here, click to choose, or paste it (Ctrl+V)"}
+          </span>
+          <span className="text-xs text-mute">PNG, JPG or WEBP · up to {MAX_MB} MB · copy it from Word, a website or a screenshot</span>
         </button>
+        <button type="button" onClick={pasteFromClipboard} disabled={busy}
+          className="rounded-md border border-line px-3 py-1.5 text-xs font-medium text-graphite hover:bg-stone disabled:opacity-50">
+          Paste image from clipboard
+        </button>
+        </div>
       )}
       {error && <p className="mt-1.5 text-xs text-danger">{error}</p>}
     </div>
