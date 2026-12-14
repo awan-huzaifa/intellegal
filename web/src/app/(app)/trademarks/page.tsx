@@ -4,10 +4,18 @@ import { PageHeader } from "@/components/ui";
 import { createClient } from "@/lib/supabase/server";
 import { fmtDate } from "@/lib/trademark-watch";
 import { INACTIVE_STATUSES } from "@/lib/types";
+import { LiveSearch } from "@/components/live-search";
+import { searchTrademarks } from "./search-actions";
 
 export const metadata: Metadata = { title: "Trademarks Data" };
 
 const PAGE_SIZE = 50;
+const searchProps = {
+  search: searchTrademarks,
+  resultsPath: "/trademarks",
+  placeholder: "Search by mark, client, application no. or serial no.",
+  noun: "trademarks",
+};
 
 type Row = {
   id: string;
@@ -36,10 +44,38 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
   const page = Math.max(1, Number(sp.page) || 1);
   const q = sp.q?.replace(/[%,()]/g, " ").trim();
 
+  const addButton = (
+    <Link href="/trademarks/new"
+      className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-700">
+      + Add trademark
+    </Link>
+  );
+  const savedNote = sp.saved && (
+    <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">Saved “{sp.saved}”.</p>
+  );
+
+  // No search yet: just the search box, Google-style. Records are only listed after a search.
+  if (!q) {
+    return (
+      <main className="mx-auto flex min-h-[80vh] max-w-7xl flex-col px-4 py-8 sm:px-8">
+        <div className="flex justify-end">{addButton}</div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-8 pb-24">
+          <div className="text-center">
+            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-accent">Records</p>
+            <h1 className="mt-1 font-serif text-4xl text-ink sm:text-5xl">Trademarks Data</h1>
+            <p className="mt-2 text-sm text-mute">Find a trademark record by mark, client, application no. or serial no.</p>
+          </div>
+          <div className="w-full max-w-2xl"><LiveSearch big {...searchProps} /></div>
+          {savedNote}
+        </div>
+      </main>
+    );
+  }
+
   const supabase = await createClient();
   let query = supabase.from("trademarks")
     .select("id, serial_no, client, mark, class, application_no, filing_date, status, device", { count: "exact" });
-  if (q) query = query.or(`client.ilike.%${q}%,mark.ilike.%${q}%,application_no.ilike.%${q}%`);
+  query = query.or(`client.ilike.%${q}%,mark.ilike.%${q}%,application_no.ilike.%${q}%`);
   const { data, count, error } = await query
     .order("serial_no", { ascending: false, nullsFirst: false })
     .order("created_at", { ascending: false })
@@ -59,25 +95,17 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <PageHeader eyebrow="Records" title="Trademarks Data">
-          Every mark the firm handles. These are the marks checked against each new Trade Marks Journal.
+          Search results. Click a record to open it.
         </PageHeader>
-        <Link href="/trademarks/new"
-          className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-700">
-          + Add trademark
-        </Link>
+        {addButton}
       </div>
 
-      {sp.saved && (
-        <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">Saved “{sp.saved}”.</p>
-      )}
+      {savedNote}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <form action="/trademarks">
-          <input name="q" defaultValue={sp.q} placeholder="Search client, mark or application no.…"
-            className="w-80 max-w-full rounded-full border border-line bg-white px-4 py-2 text-sm focus:border-accent focus:outline-none" />
-        </form>
+        <div className="w-full max-w-xl"><LiveSearch key={sp.q} defaultValue={sp.q} {...searchProps} /></div>
         <p className="text-sm text-mute">
-          <span className="font-semibold text-ink">{total.toLocaleString()}</span> trademark{total === 1 ? "" : "s"}
+          <span className="font-semibold text-ink">{total.toLocaleString()}</span> result{total === 1 ? "" : "s"} for “{q}”
           {pages > 1 && <> · page {page} of {pages}</>}
         </p>
       </div>
@@ -130,7 +158,7 @@ export default async function TrademarksPage({ searchParams }: { searchParams: P
               );
             })}
             {rows.length === 0 && !error && (
-              <tr><td colSpan={7} className="px-4 py-12 text-center text-mute">No trademarks found.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-12 text-center text-mute">No trademarks match your search.</td></tr>
             )}
           </tbody>
         </table>
