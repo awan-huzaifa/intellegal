@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { DatePicker } from "@/components/date-picker";
 import { DeviceUpload } from "@/components/device-upload";
 import { SuggestInput } from "@/components/suggest-input";
@@ -76,13 +76,28 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function TrademarkForm({ record = {}, deviceUrl, clientNames = [] }: {
+export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], classGoods = {} }: {
   record?: TrademarkRecord;
   deviceUrl?: string | null;
   clientNames?: string[];
+  /** Goods text for each class (from the class_goods table), used to fill Goods when a class is entered. */
+  classGoods?: Record<number, string>;
 }) {
   const [state, action, saving] = useActionState<TrademarkFormState, FormData>(saveTrademark, {});
   const r = record;
+
+  // Class -> Goods auto-fill. Goods is only replaced while it is empty or still the text we filled in,
+  // so goods someone typed or edited by hand are never overwritten.
+  const [cls, setCls] = useState(r.class == null ? "" : String(r.class));
+  const [goods, setGoods] = useState(r.goods ?? "");
+  const goodsFor = (c: string) => (/^\d+$/.test(c.trim()) ? classGoods[+c.trim()] : undefined);
+  const isAuto = (g: string) => !g.trim() || Object.values(classGoods).includes(g);
+  const suggested = goodsFor(cls);
+
+  function changeClass(next: string) {
+    setCls(next);
+    if (isAuto(goods)) setGoods(goodsFor(next) ?? "");
+  }
 
   return (
     <form action={action} autoComplete="off" className="space-y-5">
@@ -96,14 +111,33 @@ export function TrademarkForm({ record = {}, deviceUrl, clientNames = [] }: {
         </div>
         <Field label="Serial no." name="serial_no" value={r.serial_no} type="number" />
         <Field label="Mark" name="mark" value={r.mark} required wide />
-        <Field label="Class" name="class" value={r.class} type="number" />
+        <label className="block">
+          <span className="text-xs font-medium text-graphite">Class</span>
+          <input name="class" type="number" value={cls} onChange={(e) => changeClass(e.target.value)} autoComplete="off"
+            className={`${input} mt-1`} />
+        </label>
         <Field label="Application no." name="application_no" value={r.application_no} />
         <Field label="Status" name="status" value={r.status} />
         <Field label="Use since" name="use_since" value={r.use_since} type="number" />
-        <label className="block sm:col-span-2 lg:col-span-3">
-          <span className="text-xs font-medium text-graphite">Goods</span>
-          <textarea name="goods" defaultValue={r.goods ?? ""} rows={2} className={`${input} mt-1 resize-y`} />
-        </label>
+        <div className="sm:col-span-2 lg:col-span-3">
+          <label htmlFor="f-goods" className="text-xs font-medium text-graphite">Goods</label>
+          <textarea id="f-goods" name="goods" value={goods} onChange={(e) => setGoods(e.target.value)} rows={3}
+            className={`${input} mt-1 resize-y`} />
+          <span className="mt-0.5 block text-[11px] text-mute">
+            {suggested && goods !== suggested ? (
+              <>
+                Goods differ from the class {cls.trim()} heading.{" "}
+                <button type="button" onClick={() => setGoods(suggested)} className="font-medium text-accent hover:underline">
+                  Use class {cls.trim()} goods
+                </button>
+              </>
+            ) : suggested ? (
+              `Filled from class ${cls.trim()}. Edit to keep only the goods this application covers.`
+            ) : (
+              "Fills in automatically when you enter a class."
+            )}
+          </span>
+        </div>
       </Section>
 
       <section className="rounded-lg border border-line bg-white">
