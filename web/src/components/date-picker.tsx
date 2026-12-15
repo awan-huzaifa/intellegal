@@ -44,11 +44,13 @@ function today(): YMD {
   return { y: n.getFullYear(), m: n.getMonth(), d: n.getDate() };
 }
 
-export function DatePicker({ id, name, defaultValue, className = "" }: {
+export function DatePicker({ id, name, defaultValue, className = "", onChange }: {
   id?: string;
   name: string;
   defaultValue?: string | null;
   className?: string;
+  /** Called with the value that will be submitted (YYYY-MM-DD, raw text if invalid, or ""). */
+  onChange?: (value: string) => void;
 }) {
   const initial = parseIso(defaultValue);
   const [value, setValue] = useState<YMD | null>(initial);
@@ -62,6 +64,10 @@ export function DatePicker({ id, name, defaultValue, className = "" }: {
   const typed = text.trim();
   const invalid = typed !== "" && !parseTyped(typed);
   const submitted = invalid ? typed : value ? toIso(value) : "";
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => { onChangeRef.current?.(submitted); }, [submitted]);
 
   useEffect(() => {
     if (!open) return;

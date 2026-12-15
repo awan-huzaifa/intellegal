@@ -5,12 +5,15 @@ import { useActionState, useState } from "react";
 import { DatePicker } from "@/components/date-picker";
 import { DeviceUpload } from "@/components/device-upload";
 import { SuggestInput } from "@/components/suggest-input";
+import { getClientOptions } from "./client-options";
+import { ClientPicker, type ClientOption } from "./client-picker";
 import { saveTrademark, type TrademarkFormState } from "./actions";
 
 export type TrademarkRecord = {
   id?: string;
   serial_no?: number | null;
   client?: string | null;
+  client_code?: string | null;
   mark?: string | null;
   class?: number | null;
   application_no?: string | null;
@@ -76,15 +79,18 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], classGoods = {} }: {
+export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], clients = [], classGoods = {} }: {
   record?: TrademarkRecord;
   deviceUrl?: string | null;
   clientNames?: string[];
+  /** Client list (code + name) for linking the trademark to a client. */
+  clients?: ClientOption[];
   /** Goods text for each class (from the class_goods table), used to fill Goods when a class is entered. */
   classGoods?: Record<number, string>;
 }) {
   const [state, action, saving] = useActionState<TrademarkFormState, FormData>(saveTrademark, {});
   const r = record;
+  const [clientName, setClientName] = useState(r.client ?? "");
 
   // Class -> Goods auto-fill. Goods is only replaced while it is empty or still the text we filled in,
   // so goods someone typed or edited by hand are never overwritten.
@@ -104,10 +110,18 @@ export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], classG
       {r.id && <input type="hidden" name="id" value={r.id} />}
 
       <Section title="Mark">
+        <div>
+          <span className="text-xs font-medium text-graphite">Client code<span className="text-accent"> *</span></span>
+          <div className="mt-1">
+            <ClientPicker name="client_code" required clients={clients} defaultCode={r.client_code} reload={getClientOptions}
+              onPick={(c) => { if (c) setClientName(c.name); }} />
+          </div>
+          <span className="mt-0.5 block text-[11px] text-mute">Links this trademark to a client in Clients.</span>
+        </div>
         <div className="sm:col-span-2">
           <span className="text-xs font-medium text-graphite">Client<span className="text-accent"> *</span></span>
-          <SuggestInput name="client" options={clientNames} defaultValue={r.client} required className="mt-1" />
-          <span className="mt-0.5 block text-[11px] text-mute">Start typing to pick an existing client, or enter a new name.</span>
+          <SuggestInput name="client" options={clientNames} value={clientName} onValueChange={setClientName} required className="mt-1" />
+          <span className="mt-0.5 block text-[11px] text-mute">Filled in when you pick a client code. You can still type a name.</span>
         </div>
         <Field label="Serial no." name="serial_no" value={r.serial_no} type="number" />
         <Field label="Mark" name="mark" value={r.mark} required wide />

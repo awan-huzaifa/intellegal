@@ -26,6 +26,10 @@ export async function saveTrademark(_prev: TrademarkFormState, form: FormData): 
   }
 
   if (!row.client) return { error: "Client is required." };
+
+  const clientCode = String(form.get("client_code") ?? "").trim().toUpperCase();
+  if (!clientCode) return { error: "Client code is required. Pick the client from the list." };
+  row.client_code = clientCode;
   if (!row.mark) return { error: "Mark is required." };
 
   const cls = String(form.get("class") ?? "").trim();
@@ -51,7 +55,11 @@ export async function saveTrademark(_prev: TrademarkFormState, form: FormData): 
   const { data, error } = id
     ? await supabase.from("trademarks").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id).select("id")
     : await supabase.from("trademarks").insert(row).select("id");
-  if (error) return { error: error.message };
+  if (error) {
+    if (error.code === "23503") return { error: `Client code ${row.client_code} isn't in the client list.` };
+    if (/client_code/.test(error.message)) return { error: "Run supabase/trademark_client_link.sql first." };
+    return { error: error.message };
+  }
   if (!data?.length) return { error: "Not saved: you may not have permission to change this record." };
 
   // Replaced or removed image: delete the old file so storage doesn't fill with unused logos.

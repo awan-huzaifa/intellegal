@@ -33,15 +33,20 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 /** Text input that suggests matching values from a list as the user types. Free text is still allowed. */
-export function SuggestInput({ name, options, defaultValue, required, className = "" }: {
+export function SuggestInput({ name, options, defaultValue, value: controlled, onValueChange, required, className = "" }: {
   name: string;
   options: string[];
   defaultValue?: string | null;
+  /** Optional: control the value from outside (with onValueChange). */
+  value?: string;
+  onValueChange?: (v: string) => void;
   required?: boolean;
   className?: string;
 }) {
   const listId = useId();
-  const [value, setValue] = useState(defaultValue ?? "");
+  const [own, setOwn] = useState(defaultValue ?? "");
+  const value = controlled ?? own;
+  const setValue = (v: string) => { setOwn(v); onValueChange?.(v); };
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const matches = useMemo(() => rank(options, value), [options, value]);
