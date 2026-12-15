@@ -99,7 +99,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const data: Tm1Data = { seq, ourRef, date, ...values, entity, advocate, gpa, goods, useSince, colours };
   const file = await buildTm1(data, await loadDevice(supabase, tm.device));
-  const name = `TM-1 ${values.mark} ${date}`.replace(/[^\w .-]+/g, "").trim() + ".docx";
+  // "TM-01-XXXXXX" is fixed text: the user replaces the X's by hand. Characters Windows (or the header) can't hold become spaces.
+  const clean = (v: string) => v.replace(/[\\/:*?"<>|]|[^\x20-\x7e]/g, " ").replace(/\s+/g, " ").trim();
+  const name = `TM-01-XXXXXX-${clean(values.client)}-${clean(values.mark)}.docx`;
 
   return new NextResponse(new Uint8Array(file), {
     headers: {
