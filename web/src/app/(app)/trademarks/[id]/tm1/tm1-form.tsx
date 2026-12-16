@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DatePicker } from "@/components/date-picker";
+import { Select } from "@/components/select";
+import { YearSelect } from "@/components/year-select";
 
 type Defaults = {
   date: string; client: string; nationality: string; address: string; mark: string; cls: string; goods: string; useSince: string;
@@ -168,12 +170,11 @@ export function Tm1Form({ trademarkId, serialNo, defaults, deviceUrl, advocates,
             <Label hint="same-date number">Form no.</Label>
             <p className="mt-1 rounded-md bg-paper px-3 py-2 text-sm font-semibold tabular-nums text-ink">{String(seq).padStart(2, "0")}</p>
           </div>
-          <label className="block sm:col-span-3">
+          <div className="sm:col-span-3">
             <Label>Advocate</Label>
-            <select name="advocate" defaultValue={advocates[0]} className={`${input} mt-1`}>
-              {advocates.map((a) => <option key={a}>{a}</option>)}
-            </select>
-          </label>
+            <Select name="advocate" label="Advocate" defaultValue={advocates[0]} className="mt-1"
+              options={advocates.map((a) => ({ value: a, label: a }))} />
+          </div>
         </div>
       </section>
 
@@ -245,12 +246,10 @@ export function Tm1Form({ trademarkId, serialNo, defaults, deviceUrl, advocates,
               <p className="mt-1 text-xs text-mute">No device uploaded, so the mark’s name is printed instead.</p>
             )}
           </div>
-          <label className="block">
+          <div>
             <Label hint="year">Use since</Label>
-            <input name="use_since" defaultValue={defaults.useSince} required inputMode="numeric" pattern="\d{4}" maxLength={4}
-              title="The year the mark has been used in Pakistan since, e.g. 2019" placeholder="e.g. 2019"
-              className={`${input} mt-1 tabular-nums`} />
-          </label>
+            <YearSelect name="use_since" defaultValue={defaults.useSince} required className="mt-1 tabular-nums" />
+          </div>
           <label className="block sm:col-span-3">
             <Label>Goods</Label>
             <textarea name="goods" defaultValue={defaults.goods} required rows={4} className={`${input} mt-1 resize-y`} />

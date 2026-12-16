@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from "react";
 
-export type ClientOption = { code: string; name: string };
+export type ClientOption = { id: string; code: string; name: string };
 
 const MAX = 8;
 
@@ -74,8 +74,16 @@ export function ClientPicker({ name, clients: initial, defaultCode, onPick, relo
       <input type="hidden" name={name} value={code} />
       {code ? (
         <div className="flex min-h-[38px] items-center gap-2 rounded-md border border-line bg-paper px-3 py-1.5 text-sm">
-          <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">{code}</span>
-          <span className="min-w-0 flex-1 truncate text-ink">{picked?.name ?? "Client not found in the client list"}</span>
+          {picked ? (
+            <a href={`/clients/${picked.id}`} target="_blank" rel="noreferrer" title={`Open ${picked.name} in a new tab`}
+              className="rounded bg-accent px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white transition hover:bg-accent-700">
+              {code} ↗
+            </a>
+          ) : (
+            <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-semibold tabular-nums text-white">{code}</span>
+          )}
+          {/* The name isn't repeated here: the form shows it in the Client box. Hover the code to see it. */}
+          <span className="min-w-0 flex-1 truncate text-xs text-danger">{picked ? "" : "Not found in the client list"}</span>
           <button type="button" onClick={() => pick(null)} className="text-xs font-medium text-mute hover:text-danger">
             Change
           </button>

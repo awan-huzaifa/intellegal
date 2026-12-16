@@ -6,6 +6,9 @@ import { DatePicker } from "@/components/date-picker";
 import { DeviceUpload } from "@/components/device-upload";
 import { SuggestInput } from "@/components/suggest-input";
 import { getClientOptions } from "./client-options";
+import { Select } from "@/components/select";
+import { YearSelect } from "@/components/year-select";
+import { STATUS_CHOICES, STATUSES } from "@/lib/trademark-status";
 import { ClientPicker, type ClientOption } from "./client-picker";
 import { saveTrademark, type TrademarkFormState } from "./actions";
 
@@ -131,8 +134,20 @@ export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], client
             className={`${input} mt-1`} />
         </label>
         <Field label="Application no." name="application_no" value={r.application_no} />
-        <Field label="Status" name="status" value={r.status} />
-        <Field label="Use since" name="use_since" value={r.use_since} type="number" />
+        <div>
+          <span className="text-xs font-medium text-graphite">Status</span>
+          <Select name="status" label="Status" defaultValue={r.status ?? ""} className="mt-1"
+            options={[
+              { value: "", label: "—" },
+              // Older records hold free-text statuses: keep theirs selectable so saving doesn't lose it.
+              ...(r.status && !STATUSES.includes(r.status) ? [{ value: r.status, label: `${r.status} (old value)` }] : []),
+              ...STATUS_CHOICES.flatMap((c) => (c.options ?? [c.label]).map((o) => ({ value: o, label: o, group: c.options && c.label }))),
+            ]} />
+        </div>
+        <div>
+          <span className="text-xs font-medium text-graphite">Use since</span>
+          <YearSelect name="use_since" defaultValue={r.use_since} className="mt-1" />
+        </div>
         <div className="sm:col-span-2 lg:col-span-3">
           <label htmlFor="f-goods" className="text-xs font-medium text-graphite">Goods</label>
           <textarea id="f-goods" name="goods" value={goods} onChange={(e) => setGoods(e.target.value)} rows={3}

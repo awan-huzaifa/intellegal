@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { STATUSES } from "@/lib/trademark-status";
 
 export type TrademarkFormState = { error?: string };
 
@@ -49,8 +50,13 @@ export async function saveTrademark(_prev: TrademarkFormState, form: FormData): 
 
   const supabase = await createClient();
   const { data: before } = id
-    ? await supabase.from("trademarks").select("device").eq("id", id).maybeSingle()
+    ? await supabase.from("trademarks").select("device, status").eq("id", id).maybeSingle()
     : { data: null };
+
+  // Status comes from the dropdown; an older free-text status may stay as it was.
+  if (row.status && !STATUSES.includes(String(row.status)) && row.status !== before?.status?.trim()) {
+    return { error: "Choose a status from the list." };
+  }
 
   const { data, error } = id
     ? await supabase.from("trademarks").update({ ...row, updated_at: new Date().toISOString() }).eq("id", id).select("id")

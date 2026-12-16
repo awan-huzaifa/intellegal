@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Select } from "./select";
 
 /**
  * Brand-styled date field. Type a date (dd-mm-yyyy, dd/mm/yyyy or dd.mm.yyyy) or pick one from the calendar.
@@ -133,14 +134,10 @@ export function DatePicker({ id, name, defaultValue, className = "", onChange }:
           <div className="flex items-center gap-1">
             <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)}
               className="rounded p-1.5 text-graphite hover:bg-accent-50 hover:text-accent">‹</button>
-            <select value={view.m} onChange={(e) => setView({ ...view, m: +e.target.value })} aria-label="Month"
-              className="flex-1 cursor-pointer rounded bg-transparent px-1 py-1 font-serif text-base text-ink hover:bg-stone focus:outline-none">
-              {MONTHS.map((mn, i) => <option key={mn} value={i}>{mn}</option>)}
-            </select>
-            <select value={view.y} onChange={(e) => setView({ ...view, y: +e.target.value })} aria-label="Year"
-              className="cursor-pointer rounded bg-transparent px-1 py-1 font-serif text-base text-ink hover:bg-stone focus:outline-none">
-              {years.map((y) => <option key={y} value={y}>{y}</option>)}
-            </select>
+            <Select bare label="Month" className="flex-1" value={String(view.m)} onChange={(m) => setView({ ...view, m: +m })}
+              options={MONTHS.map((mn, i) => ({ value: String(i), label: mn }))} />
+            <Select bare label="Year" value={String(view.y)} onChange={(y) => setView({ ...view, y: +y })}
+              options={years.map((y) => ({ value: String(y), label: String(y) }))} />
             <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}
               className="rounded p-1.5 text-graphite hover:bg-accent-50 hover:text-accent">›</button>
           </div>
