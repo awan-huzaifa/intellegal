@@ -8,7 +8,7 @@ import { SuggestInput } from "@/components/suggest-input";
 import { getClientOptions } from "./client-options";
 import { Select } from "@/components/select";
 import { YearSelect } from "@/components/year-select";
-import { STATUS_CHOICES, STATUSES } from "@/lib/trademark-status";
+import { STATUS_OPTIONS, STATUSES } from "@/lib/trademark-status";
 import { ClientPicker, type ClientOption } from "./client-picker";
 import { saveTrademark, type TrademarkFormState } from "./actions";
 
@@ -141,7 +141,7 @@ export function TrademarkForm({ record = {}, deviceUrl, clientNames = [], client
               { value: "", label: "—" },
               // Older records hold free-text statuses: keep theirs selectable so saving doesn't lose it.
               ...(r.status && !STATUSES.includes(r.status) ? [{ value: r.status, label: `${r.status} (old value)` }] : []),
-              ...STATUS_CHOICES.flatMap((c) => (c.options ?? [c.label]).map((o) => ({ value: o, label: o, group: c.options && c.label }))),
+              ...STATUS_OPTIONS,
             ]} />
         </div>
         <div>
